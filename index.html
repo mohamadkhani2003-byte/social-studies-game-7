@@ -1,0 +1,172 @@
+
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>مطالعات اجتماعی — بازی</title>
+<style>
+@font-face{font-family:'BTitr';src:url('assets/fonts/BTitr.ttf')}
+@font-face{font-family:'BNazanin';src:url('assets/fonts/BNazanin.ttf')}
+
+:root{--card:#ffffff;--accent: #14532d;--good:#22c55e;--bad:#ef4444}
+
+*{box-sizing:border-box}
+body{margin:0;padding:20px;display:flex;justify-content:center;background:linear-gradient(180deg,#f3fff4,#e7f7ec);font-family:'BNazanin'}
+.container{width:100%;max-width:900px}
+h1{font-family:'BTitr';text-align:center;color:var(--accent);margin-bottom:8px}
+
+#topBar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
+.circle{width:70px;height:70px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,0.08);font-family:'BTitr';font-size:20px}
+#timer{color:#b91c1c}
+#score{color:var(--accent)}
+
+#questionText{font-family:'BTitr';background:var(--card);padding:18px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.06);font-size:20px;margin-bottom:10px;text-align:center}
+
+#dropZone{background:linear-gradient(90deg,#ffffff,#f8fff8);border-radius:12px;padding:18px;text-align:center;font-family:'BTitr';font-size:18px;min-height:110px;box-shadow:0 8px 20px rgba(0,0,0,0.05);margin-bottom:18px}
+
+.options{display:flex;flex-direction:column;gap:12px}
+.option{background:var(--card);border:2px solid #cfeee0;padding:12px;border-radius:12px;font-family:'BNazanin';font-size:18px;cursor:grab;box-shadow:0 10px 20px rgba(16,24,40,0.04)}
+.option.dragging{opacity:0.5}
+
+.effectGreen{box-shadow:0 0 28px 6px rgba(34,197,94,0.15) inset;animation:pop .25s}
+.effectRed{box-shadow:0 0 28px 6px rgba(239,68,68,0.12) inset;animation:shake .25s}
+
+@keyframes shake{0%{transform:translateX(0)}25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-6px)}100%{transform:translateX(0)}}
+@keyframes pop{0%{transform:scale(0.98)}100%{transform:scale(1)}}
+
+#endScreen{display:none;text-align:center;margin-top:24px;font-family:'BTitr';font-size:20px}
+footer{text-align:center;margin-top:18px;color:#6b7280;font-family:'BNazanin'}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>مطالعات اجتماعی</h1>
+  <div id="topBar">
+    <div class="circle" id="timer">15</div>
+    <div class="circle" id="score">0</div>
+  </div>
+
+  <div id="questionText">در حال بارگذاری...</div>
+  <div id="dropZone">جواب درست را اینجا رها کنید</div>
+  <div class="options" id="options"></div>
+
+  <div id="endScreen"></div>
+  <footer>طراحی شده برای یادگیری تعاملی</footer>
+</div>
+
+<audio id="soundCorrect" src="assets/sounds/correct.wav"></audio>
+<audio id="soundWrong" src="assets/sounds/wrong.wav"></audio>
+
+<script>
+const questions = [{"q": "زیست بوم چیست؟", "a": "زیست ‌بوم یک ناحیه وسیعی جغرافیایی است که در آن انواع خاصی از گیاهان و جانوران زندگی می‌کنند و ناحیه مشخصی را به وجود می‌آورند"}, {"q": "خزه و گل‌سنگ در کجا می‌روید؟", "a": "توندرا"}, {"q": "ناحیه توندرا در کجا قرار دارد؟", "a": "در نزدیکی قطب شمال و حاشیه اقیانوس منجمد شمالی"}, {"q": "جنگل های کانادا از نوع چیست؟", "a": "تایگا"}, {"q": "کدام بیابان سرد جهان است؟", "a": "گبی"}, {"q": "بیابان ها از نظر پوشش گیاهی چگونه هستند؟", "a": "بیابان ها از نظر پوشش گیاهی فقیرند و فقط درختان یا بوته های خاردار وجود دارد"}, {"q": "کدام عامل جزء عوامل تنوع زیست بوم ها است؟", "a": "آب و هوا، شکل ناهمواری ها، جنس خاک"}, {"q": "در کدام ناحیه بزرگترین جثه جانوری خرس قطبی است؟", "a": "توندرا"}, {"q": "جنگل های بارانی اِستوایی در کجا گسترده شده است؟", "a": "این زیست بوم در مجاورت خط اِستوا در چند قاره گسترده شده است"}, {"q": "بیشترین وسعت ساوان در کدام قاره قرار دارد؟", "a": "آفریقا"}, {"q": "کدام ناحیه دارای دو فصل خشک و مرطوب می‌‌باشد؟", "a": "ساوان"}];
+
+function plausibleWrongs(answer){
+  if(answer.includes("توندرا")) return ["جنگل بارانی","بیابان گرم"];
+  if(answer.includes("قطب")||answer.includes("اقیانوس منجمد")) return ["نزدیک خط استوا","مجاورت بیابان گبی"];
+  if(answer.includes("تایگا")) return ["ساوان","بیابان گبی"];
+  if(answer.includes("گبی")) return ["بیابان سونا","جنگل تایگا"];
+  if(answer.includes("پوشش")) return ["پوشش گیاهی انبوه با درختان پهن برگ","پوشش جنگلی متراکم"];
+  if(answer.includes("آب و هوا")||answer.includes("ناهمواری")||answer.includes("خاک")) return ["وجود رودخانه ها","وجود جاده ها"];
+  if(answer.includes("استوا")) return ["نزدیک قطب جنوب","مجاورت بیابان های قطبی"];
+  if(answer.includes("آفریقا")) return ["قاره آسیا","قاره اروپا"];
+  if(answer.includes("ساوان")) return ["تایگا","بیابان‌های قطبی"];
+  return ["گزینه اشتباه ۱","گزینه اشتباه ۲"];
+}
+
+let index=0, score=0, timerInt=null, timeLeft=15, answeredCount=0, allCorrect=true;
+
+const timerEl = document.getElementById("timer");
+const scoreEl = document.getElementById("score");
+const qText = document.getElementById("questionText");
+const drop = document.getElementById("dropZone");
+const opts = document.getElementById("options");
+const soundCorrect = document.getElementById("soundCorrect");
+const soundWrong = document.getElementById("soundWrong");
+
+function start(){ loadQuestion(); }
+function loadQuestion(){
+  if(index>=questions.length){ finish(); return; }
+  const q = questions[index];
+  qText.textContent = q.q;
+  drop.className = "";
+  drop.textContent = "جواب درست را اینجا رها کنید";
+  let wrongs = plausibleWrongs(q.a);
+  let arr = [q.a, wrongs[0], wrongs[1]];
+  arr = arr.sort(()=>Math.random()-0.5);
+  opts.innerHTML = "";
+  arr.forEach(text=>{
+    const d = document.createElement("div");
+    d.className="option";
+    d.draggable=true;
+    d.textContent=text;
+    d.addEventListener("dragstart", ()=>{ d.classList.add("dragging"); window._dragging = d; });
+    d.addEventListener("dragend", ()=>{ d.classList.remove("dragging"); window._dragging = null; });
+    opts.appendChild(d);
+  });
+  drop.ondragover = (e)=> e.preventDefault();
+  drop.ondrop = ()=> {
+    const dragging = window._dragging;
+    if(!dragging) return;
+    handleAnswer(dragging.textContent);
+  };
+  startTimer();
+}
+
+function startTimer(){
+  timeLeft = 15;
+  timerEl.textContent = timeLeft;
+  clearInterval(timerInt);
+  timerInt = setInterval(()=>{
+    timeLeft--;
+    timerEl.textContent = timeLeft;
+    if(timeLeft<=0){
+      clearInterval(timerInt);
+      index++;
+      allCorrect = false;
+      loadQuestion();
+    }
+  },1000);
+}
+
+function handleAnswer(ans){
+  clearInterval(timerInt);
+  const correct = questions[index].a;
+  if(ans === correct){
+    score += 10;
+    scoreEl.textContent = score;
+    drop.classList.add("effectGreen");
+    try{ soundCorrect.currentTime = 0; soundCorrect.play(); }catch(e){}
+  } else {
+    score -= 5;
+    scoreEl.textContent = score;
+    drop.classList.add("effectRed");
+    drop.classList.add("shake");
+    try{ soundWrong.currentTime = 0; soundWrong.play(); }catch(e){}
+    allCorrect = false;
+  }
+  answeredCount++;
+  index++;
+  setTimeout(()=> loadQuestion(), 800);
+}
+
+function finish(){
+  clearInterval(timerInt);
+  if(answeredCount === questions.length && allCorrect){
+    score = 100;
+  }
+  const end = document.getElementById("endScreen");
+  qText.style.display = "none";
+  drop.style.display = "none";
+  opts.style.display = "none";
+  timerEl.style.display = "none";
+  scoreEl.style.display = "none";
+  end.style.display = "block";
+  end.innerHTML = (score>=60? "<div style='color:green'>قبول شدی 🎉</div>" : "<div style='color:red'>مردود شدی ❌</div>") +
+                  "<div style='margin-top:10px;font-family:BTitr'>امتیاز نهایی: "+score+"</div>";
+}
+
+start();
+</script>
+</body>
+</html>
